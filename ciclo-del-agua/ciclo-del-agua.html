@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El ciclo del agua</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;font-family:system-ui,sans-serif;background:#eef6fb;color:#14324a}
+main{max-width:900px;margin:auto}
+h1{margin:0 0 8px;font-size:1.6rem}
+canvas{width:100%;height:auto;display:block;border-radius:12px;touch-action:manipulation}
+.panel{background:#fff;border-radius:12px;padding:12px 16px;margin-top:12px}
+label{display:block;margin:6px 0;font-weight:600}
+input[type=range]{width:100%}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:2px solid #1d6fa5;background:#fff;color:#14324a;cursor:pointer;margin:4px 4px 0 0}
+button:hover{background:#dbeefa}
+#info,#resp{min-height:3em}
+</style>
+</head>
+<body>
+<main>
+<h1>💧 El ciclo del agua</h1>
+<canvas id="c" width="900" height="500" aria-label="Simulación del ciclo del agua con mar, montaña, río, nube y sol"></canvas>
+<div class="panel">
+  <label>☀️ Calor del Sol: <span id="vs"></span><input id="sol" type="range" min="0" max="100" value="50"></label>
+  <label>🌬️ Viento hacia la montaña: <span id="vv"></span><input id="viento" type="range" min="0" max="100" value="50"></label>
+  <button id="pausa">⏸️ Pausa</button><button id="reset">🔄 Reiniciar</button>
+  <p id="conteo"></p>
+</div>
+<div class="panel">
+  <strong>Explora cada etapa</strong><br>
+  <button data-e="0">Evaporación</button><button data-e="1">Condensación</button><button data-e="2">Precipitación</button><button data-e="3">Escorrentía</button>
+  <p id="info" aria-live="polite">Toca una etapa para saber qué pasa.</p>
+</div>
+<div class="panel">
+  <strong>🔎 Reto: predice, experimenta y explica</strong>
+  <ol>
+    <li><b>Predice:</b> ¿qué pasará con la lluvia si el Sol calienta muy poco?</li>
+    <li><b>Experimenta:</b> mueve el control del Sol y observa durante 30 segundos.</li>
+    <li><b>Explica:</b> escribe en tu cuaderno qué cambió y por qué.</li>
+    <li><b>Descubre:</b> ¿la cantidad total de gotas cambia? Mira el contador.</li>
+  </ol>
+</div>
+</main>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),$=id=>document.getElementById(id);
+const TOTAL=160,NUBE=25; // gotas totales y gotas necesarias para que llueva
+const INFO=[
+ ['Evaporación','El Sol calienta el agua del mar y una parte se convierte en vapor, un gas invisible que sube. Los puntos claros lo representan.'],
+ ['Condensación','Arriba hace más frío. El vapor se convierte en gotitas muy pequeñas que forman las nubes.'],
+ ['Precipitación','Cuando las gotas de la nube se juntan y pesan mucho, caen como lluvia.'],
+ ['Escorrentía','El agua que cae en la montaña baja por el río y regresa al mar. Una parte también se filtra en el suelo.']];
+let gotas,llueve,pausa=false,etapa=-1,nx=300;
+// río: de la montaña al mar
+const RIO=[[740,250],[690,315],[610,350],[540,400],[430,425]];
+const marPos=()=>({x:20+Math.random()*380,y:420+Math.random()*65});
+function reiniciar(){gotas=Array.from({length:TOTAL},()=>({e:'mar',...marPos()}));llueve=false;nx=300}
+function paso(){
+  const sol=$('sol').value/100,v=$('viento').value/100;
+  nx+=((230+v*500)-nx)*.01;
+  const enNube=gotas.filter(g=>g.e==='nube').length;
+  if(enNube>=NUBE)llueve=true; if(enNube===0)llueve=false;
+  for(const g of gotas){
+    if(g.e==='mar'){if(Math.random()<sol*sol*.004){g.e='vapor';g.y=405}}
+    else if(g.e==='vapor'){g.y-=1+sol;g.x+=(nx-g.x)*.01+Math.sin(g.y/15)*.6;
+      if(g.y<115){g.e='nube';g.dx=(Math.random()-.5)*150;g.dy=(Math.random()-.5)*45}}
+    else if(g.e==='nube'){g.x=nx+g.dx;g.y=95+g.dy;
+      if(llueve&&Math.random()<.02){g.e='lluvia'}}
+    else if(g.e==='lluvia'){g.y+=4;
+      if(g.x<430){if(g.y>=420)g.e='mar'}
+      else if(g.y>=suelo(g.x)){g.e='rio';let i=0;while(i<RIO.length-1&&RIO[i][0]>g.x)i++;g.i=i}}
+    else{const[tx,ty]=RIO[g.i],dx=tx-g.x,dy=ty-g.y,d=Math.hypot(dx,dy);
+      if(d<3){if(++g.i>=RIO.length){Object.assign(g,{e:'mar'},marPos())}}
+      else{g.x+=dx/d*2;g.y+=dy/d*2}}
+  }
+}
+// altura del terreno en la coordenada px
+const TIERRA=[[430,420],[540,390],[610,345],[690,305],[760,210],[830,290],[900,330]];
+function suelo(px){for(let i=1;i<TIERRA.length;i++){const[a,b]=TIERRA[i-1],[cx,d]=TIERRA[i];if(px<=cx)return b+(d-b)*(px-a)/(cx-a)}return 330}
+function circ(a,b,r,col){x.fillStyle=col;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+function linea(pts,col,w){x.strokeStyle=col;x.lineWidth=w;x.lineJoin=x.lineCap='round';x.beginPath();pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.stroke()}
+function rotulo(t,a,b,activo){x.font='bold 18px system-ui';x.textAlign='center';const w=x.measureText(t).width+16;
+  x.fillStyle=activo?'#ffd43b':'#ffffffdd';x.fillRect(a-w/2,b-19,w,27);x.fillStyle='#14324a';x.fillText(t,a,b)}
+function dibujar(){
+  const sol=$('sol').value/100,n=gotas.filter(g=>g.e==='nube').length;
+  x.fillStyle='#aee0fa';x.fillRect(0,0,900,500);
+  circ(80,75,32+sol*18,'#ffe06655');circ(80,75,32,sol<.1?'#d9d3a0':'#ffc928');
+  x.fillStyle='#6fae5a';x.beginPath();x.moveTo(430,500);TIERRA.forEach(p=>x.lineTo(...p));x.lineTo(900,500);x.fill();
+  x.fillStyle='#fff';x.beginPath();x.moveTo(736,241);x.lineTo(760,210);x.lineTo(786,240);x.fill();
+  x.fillStyle='#1d7fc0';x.fillRect(0,405,431,95);
+  linea(RIO,'#3b9fe0',10);
+  if(n){const col=llueve?'#8796a8':'#fff',k=.5+Math.min(n,50)/60;
+    [[-60,10,32],[-25,-10,42],[25,-8,40],[62,10,30],[0,15,40]].forEach(([a,b,r])=>circ(nx+a*k,95+b*k,r*k,col))}
+  for(const g of gotas){
+    if(g.e==='vapor')circ(g.x,g.y,4,'#ffffffcc');
+    else if(g.e==='nube')circ(g.x,g.y,3,'#4b86b8');
+    else circ(g.x,g.y,g.e==='mar'?3:4,g.e==='mar'?'#bfe6ff':'#0b5fa5');
+  }
+  rotulo('1. Evaporación',200,300,etapa===0);
+  rotulo('2. Condensación',Math.min(800,Math.max(230,nx)),35,etapa===1);
+  rotulo('3. Precipitación',560,210,etapa===2);
+  rotulo('4. Escorrentía',650,450,etapa===3);
+}
+function textos(){
+  const s=+$('sol').value,v=+$('viento').value,n=e=>gotas.filter(g=>e.includes(g.e)).length;
+  $('vs').textContent=s<20?'muy poco':s<70?'medio':'mucho';
+  $('vv').textContent=v<30?'suave':v<70?'medio':'fuerte';
+  $('conteo').textContent=`Gotas → mar: ${n(['mar'])} · vapor: ${n(['vapor'])} · nube: ${n(['nube'])} · lluvia: ${n(['lluvia'])} · río: ${n(['rio'])} · TOTAL: ${gotas.length}`;
+}
+document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{etapa=+b.dataset.e;$('info').textContent=INFO[etapa].join(': ')});
+$('pausa').onclick=()=>{pausa=!pausa;$('pausa').textContent=pausa?'▶️ Continuar':'⏸️ Pausa'};
+$('reset').onclick=reiniciar;
+reiniciar();
+let antes=0,resto=0;
+(function bucle(t=0){resto+=Math.min(t-antes,100);antes=t;while(resto>=16.7){if(!pausa)paso();resto-=16.7}
+  dibujar();textos();requestAnimationFrame(bucle)})();
+</script>
+</body>
+</html>
